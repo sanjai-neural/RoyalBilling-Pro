@@ -1,0 +1,847 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Royal Billing — lightweight offline billing</title>
+<script>(function(){try{var t=localStorage.getItem('billing_theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){}})()</script>
+<style>
+:root{
+ --ink:#161b22;--mut:#6b7280;--line:#e6e8ec;--bg:#f6f7fb;--surface:#fff;--surface-2:#f1f3f8;
+ --acc:#4f46e5;--acc-ink:#fff;--bad:#dc2626;--bad-bg:#fef2f2;--good:#16a34a;--good-bg:#f0fdf4;
+ --warn-bg:#fffbeb;--warn-ink:#92400e;
+ --radius:14px;--radius-sm:10px;
+ --shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+ --shadow-md:0 8px 24px rgba(16,24,40,.08),0 2px 6px rgba(16,24,40,.05);
+}
+[data-theme="dark"]{
+ --ink:#e7e9ee;--mut:#9aa4b7;--line:#262e3f;--bg:#0b0f17;--surface:#121826;--surface-2:#1a2335;
+ --acc:#818cf8;--acc-ink:#0b0f17;--bad:#f87171;--bad-bg:#2a1414;--good:#4ade80;--good-bg:#102418;
+ --warn-bg:#2a2311;--warn-ink:#fcd34d;
+ --shadow:0 1px 2px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.3);
+ --shadow-md:0 10px 28px rgba(0,0,0,.45),0 2px 8px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font:14px/1.5 -apple-system,"Segoe UI",system-ui,Roboto,sans-serif;color:var(--ink);background:var(--bg);transition:background .15s,color .15s}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{font-family:inherit}
+.top{display:flex;align-items:center;gap:4px;background:var(--surface);color:var(--ink);padding:0 14px;height:56px;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:9px;margin-right:10px;padding-right:12px}
+.brand-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--acc),#9089fa);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none;box-shadow:var(--shadow)}
+.brand-name{font-size:15px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.brand-pro{font-size:9.5px;font-weight:800;letter-spacing:.06em;background:var(--acc);color:var(--acc-ink);border-radius:5px;padding:2px 5px;margin-left:6px;vertical-align:2px}
+.tabs{display:flex;align-items:center;gap:2px;overflow-x:auto}
+.tab{background:none;border:0;color:var(--mut);padding:9px 12px;cursor:pointer;border-radius:10px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tab:hover{background:var(--surface-2);color:var(--ink)}
+.tab.on{color:var(--acc-ink);background:var(--acc)}
+.sp{flex:1}
+.iconbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);width:34px;height:34px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+.iconbtn:hover{background:var(--surface-2)}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap}
+.pill{border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;white-space:nowrap}
+.view{display:none;padding:18px 20px 32px;max-width:1360px;margin:0 auto}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(400px,500px) 1fr;gap:18px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.view{padding:14px 12px 28px}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 12px;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);font-weight:700}
+.subcard{background:var(--surface-2);border-radius:var(--radius-sm);padding:12px 14px 2px;margin-bottom:12px}
+.subcard h4{margin:0 0 10px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:700}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px;font-weight:500}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--surface);color:var(--ink)}
+[data-theme="dark"] input,[data-theme="dark"] select,[data-theme="dark"] textarea{background:var(--surface-2)}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--acc) 40%,transparent);border-color:var(--acc)}
+.r{display:grid;gap:10px;margin-bottom:10px}.r2{grid-template-columns:1fr 1fr}.r3{grid-template-columns:1fr 1fr 1fr}
+.ir{display:grid;grid-template-columns:1fr 62px 92px 88px 26px;gap:6px;margin-bottom:6px;align-items:center}
+.ih{font-size:11px;color:var(--mut);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ir output{text-align:right;font-variant-numeric:tabular-nums}
+.x{border:0;background:none;color:var(--bad);font-size:18px;cursor:pointer;border-radius:6px}
+.x:hover{background:var(--bad-bg)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:9px 15px;cursor:pointer;font-weight:600;font-size:13.5px}
+.btn:hover{background:var(--surface-2)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}.btn.p:hover{filter:brightness(1.08)}
+.btn.d{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}.btn.d:hover{background:var(--bad-bg)}
+.btn.s{padding:5px 10px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.bar{position:sticky;bottom:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:var(--shadow-md)}
+.bar .tot{margin-right:auto;font-size:12px;color:var(--mut);font-weight:600}.bar .tot b{display:block;font-size:21px;color:var(--ink);font-weight:800}
+table.l{width:100%;border-collapse:collapse;background:var(--surface);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+table.l th,table.l td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
+table.l th{background:var(--surface-2);font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+table.l tbody tr:last-child td{border-bottom:0}
+table.l tbody tr:hover td{background:var(--surface-2)}
+table.l td.n,table.l th.n{text-align:right;font-variant-numeric:tabular-nums}
+.fl{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}.fl input,.fl select{max-width:280px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:20;box-shadow:var(--shadow-md);font-weight:600}
+.toast.on{opacity:1}.toast.bad{background:var(--bad);color:#fff}
+.preview{overflow:auto;padding-bottom:20px}
+/* ---------- reports ---------- */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface);flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 13px;cursor:pointer;border-right:1px solid var(--line);color:var(--ink);font-weight:600;font-size:13px}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--acc);color:var(--acc-ink)}
+.rdate{display:flex;gap:6px;align-items:center}.rdate input{width:150px}
+.rlbl{font-size:19px;font-weight:800;margin:2px 0 14px;letter-spacing:-.01em}
+.rhead{display:none;font-size:20px;font-weight:800}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);padding:13px 15px;box-shadow:var(--shadow)}
+.kpi small{display:block;font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.kpi b{display:block;font-size:22px;margin-top:3px;font-variant-numeric:tabular-nums;font-weight:800}
+.kpi span{font-size:12px;color:var(--mut)}
+.kpi em{font-style:normal;font-weight:700}.kpi em.up{color:var(--good)}.kpi em.dn{color:var(--bad)}
+.chart{display:flex;align-items:stretch;gap:3px;height:200px;padding:6px 2px 0;border-bottom:1px solid var(--line)}
+.bc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.bw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.bw i{display:block;width:100%;max-width:40px;background:var(--acc);border-radius:4px 4px 0 0;min-height:1px}
+.bc span{font-size:10px;color:var(--mut);margin-top:4px;white-space:nowrap;height:14px}
+.rnote{font-size:12px;color:var(--mut);margin-top:8px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:1000px){.rgrid{grid-template-columns:1fr}}
+.mb{height:6px;background:var(--surface-2);border-radius:3px;margin-top:4px}.mb i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.cr{cursor:pointer}.cr:hover td{background:var(--surface-2)}
+.phint{font-size:12px;color:var(--good);margin-top:4px;cursor:pointer;font-weight:600}
+.cgrid{display:grid;grid-template-columns:minmax(320px,430px) 1fr;gap:16px;align-items:start}@media(max-width:1000px){.cgrid{grid-template-columns:1fr}}
+.danger{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))!important;background:var(--bad-bg)}
+.danger h3{color:var(--bad)}
+.dzbox{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed color-mix(in srgb,var(--bad) 35%,var(--line))}
+.dzbox.on{display:block}
+.dzwarn{font-size:13px;color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--surface));border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px}
+.autobk{background:var(--good-bg);color:var(--good);border-radius:var(--radius-sm);padding:9px 11px;margin:0 0 10px;font-size:13px}
+/* ---------- the printed bill (always light, independent of app theme) ---------- */
+.sheet{--a:#1d4ed8;background:#fff;color:#111;margin:0 auto;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:12mm;font-size:12.5px;line-height:1.4}
+.sheet.a4{width:210mm;min-height:297mm}
+.sheet.a5{width:148mm;min-height:210mm;padding:8mm;font-size:11px}
+.sheet.pos{width:var(--pw,72mm);padding:3mm 2mm;font:var(--pf,12px)/1.35 'Segoe UI',system-ui,Arial,sans-serif;color:#000}
+.pc{text-align:center}.pn{font-size:1.45em;font-weight:800;text-transform:uppercase;line-height:1.15}
+.pd{border-top:1px dashed #000;margin:6px 0}
+.pr{display:flex;justify-content:space-between;gap:6px}.pr span:last-child{text-align:right;white-space:nowrap}
+.pi{margin:3px 0}.pi>div:first-child{font-weight:600}
+.pt{font-size:1.45em;font-weight:800}.pw{font-size:.85em;margin:2px 0 6px}.ps{font-size:.8em;text-align:center;margin-top:4px}
+.sh-head{text-align:center}
+.sh-head img{max-height:60px;max-width:60%;margin-bottom:4px}
+.sh-name{font-size:2.2em;font-weight:800;color:var(--a);text-transform:uppercase;line-height:1.1}
+.sh-tag{letter-spacing:.18em;color:#555;font-size:.85em;text-transform:uppercase;margin:4px 0}
+.sh-head div{margin-top:1px}
+.rule{height:3px;background:var(--a);margin:10px 0}
+.title{text-align:center;font-size:1.6em;font-weight:700;letter-spacing:.06em;margin:8px 0 12px}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:10px}
+.meta small,.sec{display:block;color:#666;text-transform:uppercase;font-size:.8em;letter-spacing:.06em}
+.meta b{font-size:1.15em}
+.sec{margin:12px 0 4px;font-weight:700;color:#111;font-size:.95em}
+table.it{width:100%;border-collapse:collapse;margin-top:4px}
+.it th{background:var(--a);color:#fff;padding:6px 8px;text-align:left;font-size:.9em}
+.it td{padding:7px 8px;border-bottom:1px solid #ddd;vertical-align:top}
+.it .n{text-align:right;white-space:nowrap}.it .sn{width:38px}
+.it tr{break-inside:avoid}
+.tt{width:62%;margin:12px 0 0 auto;border-collapse:collapse}
+.tt td{padding:4px 8px}.tt td.n{text-align:right;font-variant-numeric:tabular-nums}
+.gt{display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--a);border-bottom:2px solid var(--a);padding:8px;margin:8px 0;font-weight:800;font-size:1.2em}
+.gt b{color:var(--a);font-size:1.25em}
+.words{font-size:.9em;color:#444;margin:6px 0 14px}
+.foot{display:flex;justify-content:space-between;gap:16px;margin-top:18px;font-size:.88em;color:#444}
+.foot .sg{text-align:center;min-width:34%;align-self:flex-end}.foot .sg i{display:block;height:44px}
+.foot .sg span{display:block;border-top:1px solid #888;padding-top:3px}
+.thx{text-align:center;margin-top:14px;font-weight:600}
+@media print{
+ body{background:#fff}
+ .top,.form,.toast,.view:not(#v-new){display:none!important}
+ #v-new{display:block!important;padding:0}.grid{display:block}.preview{overflow:visible;padding:0}
+ .sheet,.sheet.a4,.sheet.a5{box-shadow:none;margin:0;zoom:1!important;width:100%!important;min-height:0!important;padding:0!important}
+ .sheet.pos{box-shadow:none;margin:0 auto!important;zoom:1!important;width:var(--pw)!important;padding:0!important}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.prep #v-new{display:none!important}
+ body.prep #v-rep{display:block!important;padding:0}
+ body.prep .rbar{display:none!important}
+ body.prep .rhead{display:block}
+ body.prep .kpi,body.prep .card{break-inside:avoid}
+}
+</style>
+<style id="pg">@page{size:A4;margin:10mm}</style>
+</head>
+<body>
+<header class="top">
+ <div class="brand"><span class="brand-mark">🧾</span><span class="brand-name">Royal Billing<span class="brand-pro">PRO</span></span></div>
+ <nav class="tabs">
+  <button class="tab on" data-v="new">🧾 New Bill</button>
+  <button class="tab" data-v="hist">📜 History</button>
+  <button class="tab" data-v="rep">📊 Reports</button>
+  <button class="tab" data-v="cust">👥 Customers</button>
+  <button class="tab" data-v="prod">📦 Products</button>
+  <button class="tab" data-v="set">⚙️ Settings</button>
+ </nav>
+ <span class="sp"></span>
+ <span class="warn" id="syncBadge" hidden></span>
+ <span class="warn" id="bk" hidden>Backup due – click to export</span>
+ <button class="iconbtn" id="themeToggle" type="button" title="Toggle dark mode">🌙</button>
+</header>
+
+<section class="view on" id="v-new">
+ <div class="grid">
+  <div class="form">
+   <div class="card"><h3>Bill details</h3>
+    <div class="r r3"><div><label>Invoice No.</label><input data-f="no"></div><div><label>Date</label><input type="date" data-f="date"></div><div id="timeBox"><label>Time (24-hr)</label><input type="time" data-f="time"></div></div>
+    <div class="r r2"><div><label>Customer name</label><input data-f="cust" list="dl-c" autocomplete="off" placeholder="Walk-in Customer"></div><div><label>Phone – type to find customer</label><input data-f="phone" inputmode="tel" list="dl-ph" autocomplete="off" placeholder="10-digit mobile"><div class="phint" id="phHint" hidden title="Click to fill this customer's details"></div></div></div>
+    <div class="r"><div><label>Customer address</label><textarea data-f="addr" rows="2"></textarea></div></div>
+    <div class="r"><div><label>Payment mode</label><select data-f="mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Cheque</option><option>Credit (Pending)</option></select></div></div>
+   </div>
+   <div class="card"><h3>Items</h3>
+    <div class="ir ih"><span>Product</span><span>Qty</span><span id="lblPriceCol">Price ₹</span><span style="text-align:right">Amount</span><span></span></div>
+    <div id="rows"></div>
+    <button class="btn s" id="addRow" type="button">+ Add item</button>
+   </div>
+   <div class="card"><h3>Discount &amp; tax</h3>
+    <div class="r r3">
+     <div><label>Discount</label><input type="number" min="0" step="any" data-f="disc"></div>
+     <div><label>Discount type</label><select data-f="dt"><option value="pct">% percent</option><option value="amt" id="optAmtCur">₹ amount</option></select></div>
+     <div id="gstA"><label>Tax rate %</label><input type="number" min="0" step="any" data-f="tr"></div>
+    </div>
+    <div class="r" id="gstB"><div><label>Tax type (choose "No tax" for a simple, tax-free bill)</label><select data-f="tt"><option value="cgst">CGST + SGST (India, same state)</option><option value="igst">IGST (India, other state)</option><option value="none">No tax</option></select></div></div>
+    <div class="r r2" id="gstC">
+     <div id="wCgst"><label><input type="checkbox" id="incCgst"> Include CGST on this bill</label></div>
+     <div id="wSgst"><label><input type="checkbox" id="incSgst"> Include SGST on this bill</label></div>
+    </div>
+   </div>
+   <div class="bar">
+    <div class="tot">Grand total<b id="gtot">₹0</b></div>
+    <button class="btn" id="bNew" type="button">New</button>
+    <button class="btn" id="bSample" type="button" title="Fill with the demo bill">Sample</button>
+    <button class="btn" id="bSave" type="button">Save</button>
+    <button class="btn" id="bDownload" type="button">Download PDF</button>
+    <button class="btn p" id="bPrint" type="button">Save &amp; Print</button>
+   </div>
+  </div>
+  <div class="preview"><div id="sheet" class="sheet a4"></div></div>
+ </div>
+</section>
+
+<section class="view" id="v-hist">
+ <div class="fl">
+  <input id="q" placeholder="Search bill no. / customer / phone / product…">
+  <input id="fm" type="month" style="max-width:170px" title="Filter by month">
+  <select id="fmode" style="max-width:190px" title="Filter by payment mode"><option value="">All payment modes</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Cheque</option><option>Credit (Pending)</option></select>
+  <button class="btn s" id="hClear" type="button">Clear</button>
+  <b id="hsum"></b><span class="sp"></span>
+  <button class="btn" id="bCsv">Export CSV</button>
+ </div>
+ <table class="l"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Mode</th><th class="n">Total</th><th></th></tr></thead><tbody id="hb"></tbody></table>
+</section>
+
+<section class="view" id="v-rep">
+ <div class="fl rbar">
+  <div class="seg" id="rseg">
+   <button data-p="today" class="on">Today</button><button data-p="yday">Yesterday</button><button data-p="week">This week</button><button data-p="month">This month</button><button data-p="lmonth">Last month</button><button data-p="year">This year</button><button data-p="custom">Custom</button>
+  </div>
+  <div class="rdate" id="rcust" hidden><input type="date" id="rf"><span>to</span><input type="date" id="rt"></div>
+  <span class="sp"></span>
+  <button class="btn" id="rPrint">Print report</button>
+ </div>
+ <div class="rhead" id="rhead"></div>
+ <div class="rlbl" id="rlbl"></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="card"><h3 id="chTitle">Sales by day</h3><div class="chart" id="chart"></div><div class="rnote" id="chNote"></div></div>
+ <div class="rgrid">
+  <div class="card"><h3>Top products</h3><table class="l"><thead><tr><th>Product</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody id="rProd"></tbody></table><div class="rnote">Amount = qty × price, before bill discount and tax.</div></div>
+  <div>
+   <div class="card"><h3>Payment modes</h3><table class="l"><thead><tr><th>Mode</th><th class="n">Bills</th><th class="n">Amount</th></tr></thead><tbody id="rMode"></tbody></table></div>
+   <div class="card"><h3>Top customers</h3><table class="l"><thead><tr><th>Customer</th><th class="n">Bills</th><th class="n">Amount</th></tr></thead><tbody id="rCust"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-cust">
+ <div id="cList">
+  <div class="fl">
+   <input id="cq" placeholder="Search name / phone…">
+   <b id="ccount"></b><span class="sp"></span>
+   <button class="btn p" id="cNewBtn" type="button">+ New customer</button>
+  </div>
+  <div class="card" id="cNew" hidden><h3>New customer</h3>
+   <div class="r r3"><div><label>Name *</label><input id="nc-n"></div><div><label>Phone</label><input id="nc-p" inputmode="tel"></div><div><label>GSTIN / Tax ID (optional)</label><input id="nc-g"></div></div>
+   <div class="r r2"><div><label>Address</label><textarea id="nc-a" rows="2"></textarea></div><div><label>Notes (optional)</label><textarea id="nc-o" rows="2"></textarea></div></div>
+   <button class="btn p" id="nc-save" type="button">Save customer</button> <button class="btn" id="nc-cancel" type="button">Cancel</button>
+  </div>
+  <table class="l"><thead><tr><th>Customer</th><th>Phone</th><th class="n">Bills</th><th class="n">Total spent</th><th>Last bill</th><th></th></tr></thead><tbody id="cb"></tbody></table>
+ </div>
+ <div id="cDet" hidden>
+  <div class="fl"><button class="btn" id="cBack" type="button">← All customers</button><span class="sp"></span><button class="btn p" id="cBill" type="button">+ New bill for this customer</button><button class="btn d" id="cDel" type="button">Delete customer</button></div>
+  <div class="rlbl" id="cName"></div>
+  <div class="kpis" id="cKpi"></div>
+  <div class="cgrid">
+   <div class="card"><h3>Profile</h3>
+    <div class="r"><div><label>Name *</label><input id="cd-n"></div></div>
+    <div class="r r2"><div><label>Phone</label><input id="cd-p" inputmode="tel"></div><div><label>GSTIN / Tax ID</label><input id="cd-g"></div></div>
+    <div class="r"><div><label>Address</label><textarea id="cd-a" rows="2"></textarea></div></div>
+    <div class="r"><div><label>Notes</label><textarea id="cd-o" rows="2"></textarea></div></div>
+    <button class="btn p" id="cdSave" type="button">Save changes</button>
+    <div class="rnote" id="cdSince"></div>
+   </div>
+   <div class="card"><h3>Bills</h3><table class="l"><thead><tr><th>Invoice</th><th>Date</th><th>Mode</th><th class="n">Total</th><th></th></tr></thead><tbody id="cdb"></tbody></table></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-prod">
+ <div class="fl">
+  <input id="pn" placeholder="New product name">
+  <input id="pp" type="number" min="0" step="any" placeholder="Price ₹" style="max-width:130px" title="Price">
+  <button class="btn p" id="pAdd">+ Add product</button>
+  <input id="pq" placeholder="Search products…"><span class="sp"></span><b id="pcount"></b>
+ </div>
+ <table class="l"><thead><tr><th>Product (click to rename)</th><th class="n" style="width:170px" id="thPriceCur">Price ₹ (click to edit)</th><th style="width:80px"></th></tr></thead><tbody id="pb"></tbody></table>
+ <p style="color:var(--mut)">Prices here are the defaults. On a bill you can still change any price – that only affects that bill.</p>
+</section>
+
+<section class="view" id="v-set">
+ <div class="grid" style="grid-template-columns:minmax(360px,640px)">
+  <div>
+   <div class="card"><h3>Shop &amp; invoice settings</h3><div id="sf"></div></div>
+   <div class="card"><h3>Backup – your data lives only on this PC</h3>
+    <p class="autobk" id="autoBk" hidden>✅ <b>Automatic backup is ON.</b> The Billing Server saves a copy in the <b>backups</b> folder (inside the Royal Billing folder) every time something changes. To go back to an earlier copy, click <b>Restore backup…</b> and pick a file from that folder – the file name shows the date and time.</p>
+    <p style="margin-top:0;color:var(--mut)">Also export a backup weekly and keep it on a pen drive / Google Drive, in case this PC fails.</p>
+    <button class="btn p" id="bExp">Export backup (.json)</button>
+    <button class="btn" id="bImp">Restore backup…</button>
+    <input type="file" id="fImp" accept=".json" hidden>
+   </div>
+   <div class="card danger"><h3>⚠ Danger zone</h3>
+    <p style="margin-top:0;color:var(--mut)">Erase all bills, products and customers from this PC (and from the shared data file, if the Billing Server is running). Your shop details in Settings are kept.</p>
+    <button class="btn d" id="bDZOpen" type="button">Erase all data…</button>
+    <div class="dzbox" id="dzBox">
+     <div class="dzwarn">This cannot be undone from inside the app. A safety backup is downloaded automatically before anything is erased, and your existing backups in the <b>backups</b> folder are never touched or deleted.</div>
+     <div class="r"><div><label>Type <b>confirm</b> below to allow erasing</label><input id="dzWord" autocomplete="off" placeholder="type: confirm"></div></div>
+     <button class="btn d" id="dzGo" type="button" disabled>Erase everything</button>
+     <button class="btn" id="dzCancel" type="button">Cancel</button>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<datalist id="dl-c"></datalist><datalist id="dl-ph"></datalist><datalist id="dl-p"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=x=>Math.round((x+Number.EPSILON)*100)/100;
+const m2=x=>Number(x).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const m0=x=>Number(x).toLocaleString('en-IN',{maximumFractionDigits:2});
+const CUR=()=>(db.settings&&db.settings.currency)||'₹';
+const inr=x=>CUR()+m2(x);
+const CUR_WORDS={'₹':'Rupees','$':'Dollars','€':'Euros','£':'Pounds','¥':'Yen','₩':'Won','₦':'Naira','₫':'Dong','₱':'Pesos','฿':'Baht','₴':'Hryvnia','₪':'Shekels','₵':'Cedis','₭':'Kip','₮':'Tugrik','₡':'Colones','₲':'Guaranies','₸':'Tenge','₺':'Lira','₼':'Manat','₾':'Lari','﷼':'Riyals','R$':'Reais','zł':'Zloty','Kč':'Koruna','Fr':'Francs'};
+const curWord=()=>CUR_WORDS[CUR()]||'';
+const amtWords=x=>{const w=curWord();return words(x)+(w?' '+w:'')+' Only.'};
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const dmy=d=>String(d).split('-').reverse().join('-');
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- storage ---------- */
+const KEY='billing_db_v1';
+const DEF={settings:{name:'My Shop',tag:'',addr:'',phone:'',email:'',gstin:'',prefix:'INV',start:1,taxRate:0,taxType:'none',gstOn:false,showTime:true,currency:'$',cgstMode:'optional',sgstMode:'optional',paper:'a4',posW:'80',posWCustom:72,upi:'',terms:'',thanks:'Thank you for your business!',accent:'#1d4ed8',logo:''},invoices:[],products:{},customers:{},lastBackup:0};
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.invoices)){const st={...DEF.settings,...d.settings};if(st.paper==='t80'){st.paper='pos';st.posW='80'}return{...clone(DEF),...d,settings:st}}}catch(e){}return clone(DEF)}
+let db=load();
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Storage full – export a backup now!',1)}pushToServer()}
+
+/* ---------- shared local-server sync (optional) ----------
+   When this page is opened through the Billing Server program (not as a
+   plain file), every save here is also written to one data.json file on
+   disk, so Safari, Chrome, Edge etc. all read and write the same data. If
+   the server isn't reachable, the app keeps working off this browser's own
+   storage exactly as before. */
+let serverOk=false,pushT=null;
+function setSyncBadge(ok){
+ const b=$('#syncBadge');if(!b)return;b.hidden=false;
+ const ab=$('#autoBk');if(ab)ab.hidden=!ok;
+ if(ok){b.style.background='#dcfce7';b.style.color='#166534';b.textContent='● Shared data';b.title='Connected to the Billing Server — every browser on this PC sees the same bills.'}
+ else{b.style.background='#fee2e2';b.style.color='#991b1b';b.textContent='● This browser only';b.title='Not connected to the Billing Server. Data is saved in this browser only. Start the app with the Billing Server program to share data across browsers.'}
+}
+function pushToServerNow(){
+ if(!serverOk)return;
+ return fetch('api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(db)})
+  .then(r=>{if(!r.ok)throw 0})
+  .catch(()=>{serverOk=false;setSyncBadge(false)});
+}
+function pushToServer(){if(!serverOk)return;clearTimeout(pushT);pushT=setTimeout(pushToServerNow,400)}
+(function connectServer(){
+ if(location.protocol==='file:')return; // opened directly as a file: server sync isn't possible, stay on this browser's own storage
+ fetch('api/data',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(remote=>{
+  if(!remote||!Array.isArray(remote.invoices))throw 0;
+  const remoteEmpty=!remote.invoices.length&&!Object.keys(remote.products||{}).length&&!Object.keys(remote.customers||{}).length;
+  const localHasData=db.invoices.length||Object.keys(db.products).length||Object.keys(db.customers).length;
+  serverOk=true;
+  if(remoteEmpty&&localHasData){setSyncBadge(true);pushToServerNow();return}
+  const st={...DEF.settings,...remote.settings};if(st.paper==='t80'){st.paper='pos';st.posW='80'}
+  db={...clone(DEF),...remote,settings:st};
+  try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}
+  setSyncBadge(true);applyPaper();lists();setRender();histRender();bkCheck();cur=blank();fill();
+ }).catch(()=>{serverOk=false;setSyncBadge(false)});
+})();
+let tT;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='toast on'+(bad?' bad':'');clearTimeout(tT);tT=setTimeout(()=>t.className='toast',2200)}
+
+/* ---------- maths ---------- */
+function calc(v){
+ const sub=r2(v.items.reduce((a,i)=>a+(+i.q||0)*(+i.p||0),0));
+ let d=v.dt==='pct'?sub*(+v.disc||0)/100:(+v.disc||0);d=r2(Math.min(Math.max(d,0),sub));
+ const tx=r2(sub-d),rate=v.tt==='none'?0:(+v.tr||0);let c=0,s=0,ig=0;
+ const S=db.settings,cOn=v.tt==='cgst'&&S.cgstMode!=='off'&&v.cgstOn!==false,sOn=v.tt==='cgst'&&S.sgstMode!=='off'&&v.sgstOn!==false;
+ if(cOn)c=r2(tx*rate/200);if(sOn)s=r2(tx*rate/200);
+ if(v.tt==='igst')ig=r2(tx*rate/100);
+ const raw=r2(tx+c+s+ig),grand=Math.round(raw);
+ return{sub,d,tx,c,s,ig,rate,cOn,sOn,ro:r2(grand-raw),grand};
+}
+const O=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],T=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+const two=n=>n<20?O[n]:T[(n/10)|0]+(n%10?' '+O[n%10]:'');
+function words(n){
+ if(!n)return'Zero';const p=[];const cr=Math.floor(n/1e7);n%=1e7;const la=(n/1e5)|0;n%=1e5;const th=(n/1e3)|0;n%=1e3;const hu=(n/100)|0,rest=n%100;
+ if(cr)p.push((cr<100?two(cr):cr)+' Crore');if(la)p.push(two(la)+' Lakh');if(th)p.push(two(th)+' Thousand');if(hu)p.push(O[hu]+' Hundred');
+ if(rest){if(p.length)p.push('and');p.push(two(rest))}return p.join(' ');
+}
+function nextNo(date){
+ const pre=`${db.settings.prefix}/${String(date).slice(0,4)}/`;let mx=0;
+ db.invoices.forEach(i=>{if(i.no.startsWith(pre))mx=Math.max(mx,parseInt(i.no.slice(pre.length))||0)});
+ return pre+String(Math.max(mx,(+db.settings.start||1)-1)+1).padStart(5,'0');
+}
+
+/* ---------- the bill template ---------- */
+function totRows(v,c,L){
+ const tax=c.c>0||c.s>0||c.ig>0;let t=L('Subtotal',inr(c.sub));
+ if(c.d)t+=L('Discount'+(v.dt==='pct'?` (${+v.disc}%)`:''),'-'+inr(c.d));
+ if(c.d||tax)t+=L('Taxable Amount',inr(c.tx));
+ if(c.c>0)t+=L(`CGST (${c.rate/2}%)`,inr(c.c));
+ if(c.s>0)t+=L(`SGST (${c.rate/2}%)`,inr(c.s));
+ if(c.ig>0)t+=L(`IGST (${c.rate}%)`,inr(c.ig));
+ if(c.ro)t+=L('Round Off',(c.ro<0?'-':'+')+inr(Math.abs(c.ro)));
+ return t;
+}
+const custName=v=>{const n=String(v.cust||'').trim();return n.toLowerCase()==='walk-in customer'?'':n};
+/* POS / thermal receipt layout */
+function sheetPos(v){
+ const s=db.settings,c=calc(v),its=v.items.filter(i=>String(i.n).trim()&&+i.q>0),tax=c.c>0||c.s>0||c.ig>0;
+ const R=(a,b,x='')=>`<div class="pr ${x}"><span>${a}</span><span>${b}</span></div>`,D='<div class="pd"></div>',br=x=>esc(x).replace(/\n/g,'<br>');
+ const items=its.map(i=>`<div class="pi"><div>${esc(i.n)}</div>${R(`${+i.q} x ${CUR()}${m0(i.p)}`,CUR()+m0(i.q*i.p))}</div>`).join('')||'<div class="pc">— no items —</div>';
+ return `<div class="pc">${s.logo?`<img src="${esc(s.logo)}" alt="" style="max-width:60%;max-height:44px">`:''}<div class="pn">${esc(s.name)}</div>${s.tag?`<div>${esc(s.tag)}</div>`:''}${s.addr?`<div>${br(s.addr)}</div>`:''}${s.phone?`<div>Ph: ${esc(s.phone)}</div>`:''}${s.gstin&&(s.gstOn||tax)?`<div>GSTIN: ${esc(s.gstin)}</div>`:''}</div>${D}
+ <div class="pc"><b>INVOICE</b></div>${R('Bill No',esc(v.no))}${R('Date',dmy(v.date)+(db.settings.showTime&&v.time?', '+v.time:''))}${custName(v)?R('Customer',esc(custName(v))):''}${v.phone?R('Phone',esc(v.phone)):''}${R('Payment',esc(v.mode))}${D}${items}${D}${totRows(v,c,R)}${D}${R('TOTAL',CUR()+c.grand.toLocaleString('en-IN'),'pt')}${D}
+ <div class="pw">${amtWords(c.grand)}</div>${s.upi?`<div class="pc">UPI: ${esc(s.upi)}</div>`:''}${s.terms?`<div class="ps">${br(s.terms)}</div>`:''}${s.thanks?`<div class="pc" style="margin-top:6px;font-weight:600">${esc(s.thanks)}</div>`:''}<div style="height:8mm"></div>`;
+}
+function sheet(v){
+ if(db.settings.paper==='pos')return sheetPos(v);
+ const s=db.settings,c=calc(v),its=v.items.filter(i=>String(i.n).trim()&&+i.q>0),tax=c.c>0||c.s>0||c.ig>0;
+ const L=(a,b)=>`<tr><td>${a}</td><td class="n">${b}</td></tr>`;
+ const t=totRows(v,c,L);
+ const rows=its.map((i,k)=>`<tr><td class="sn">${k+1}</td><td>${esc(i.n)}</td><td class="n">${+i.q}</td><td class="n">${CUR()}${m0(i.p)}</td><td class="n">${CUR()}${m0(i.q*i.p)}</td></tr>`).join('')||'<tr><td colspan="5" style="color:#999;text-align:center">— no items —</td></tr>';
+ const br=x=>esc(x).replace(/\n/g,'<br>');
+ return `<div class="sh-head">${s.logo?`<img src="${esc(s.logo)}" alt="">`:''}<div class="sh-name">${esc(s.name)}</div>
+ ${s.tag?`<div class="sh-tag">${esc(s.tag)}</div>`:''}${s.addr?`<div>${br(s.addr)}</div>`:''}
+ <div>${[s.phone&&'Phone: '+esc(s.phone),s.email&&'Email: '+esc(s.email)].filter(Boolean).join(' | ')}</div>${s.gstin&&(s.gstOn||tax)?`<div>GSTIN: ${esc(s.gstin)}</div>`:''}</div>
+ <div class="rule"></div><div class="title">INVOICE</div>
+ <div class="meta"><div><small>Invoice No.</small><b>${esc(v.no)}</b></div><div><small>Date</small><b>${dmy(v.date)}</b>${db.settings.showTime&&v.time?`<div>${v.time}</div>`:''}</div>
+ ${custName(v)?`<div><small>Customer Name</small><b>${esc(custName(v))}</b>${v.phone?`<div>${esc(v.phone)}</div>`:''}</div>`:v.phone?`<div><small>Customer Phone</small><b>${esc(v.phone)}</b></div>`:''}<div><small>Payment Mode</small><b>${esc(v.mode)}</b></div></div>
+ ${v.addr?`<span class="sec">Customer Address</span><div>${br(v.addr)}</div>`:''}
+ <span class="sec">Product Details</span>
+ <table class="it"><thead><tr><th class="sn">S.No</th><th>Product</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+ <table class="tt">${t}</table>
+ <div class="gt"><span>GRAND TOTAL</span><b>${CUR()}${c.grand.toLocaleString('en-IN')}</b></div>
+ <div class="words">Amount in Words: ${amtWords(c.grand)}</div>
+ <div class="foot"><div>${s.terms?`<b>Terms &amp; Conditions</b><br>${br(s.terms)}`:''}${s.upi?`<br>UPI: ${esc(s.upi)}`:''}</div><div class="sg"><i></i><span>For ${esc(s.name)}<br>Authorised Signatory</span></div></div>
+ ${s.thanks?`<div class="thx">${esc(s.thanks)}</div>`:''}`;
+}
+
+/* ---------- editor ---------- */
+let cur,pendingNew=false;
+const nowTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const blank=()=>({id:null,no:nextNo(today()),date:today(),time:nowTime(),cust:'',phone:'',addr:'',mode:'Cash',items:[{n:'',q:1,p:''}],disc:'',dt:'pct',tt:db.settings.gstOn?(db.settings.lastTt||db.settings.taxType):'none',tr:db.settings.taxRate,cgstOn:db.settings.lastCgstOn!==false,sgstOn:db.settings.lastSgstOn!==false});
+function rowsHtml(){
+ $('#rows').innerHTML=cur.items.map((it,i)=>`<div class="ir"><input data-i="${i}" data-k="n" list="dl-p" autocomplete="off" value="${esc(it.n)}" placeholder="Product"><input data-i="${i}" data-k="q" type="number" min="0" step="any" value="${esc(it.q)}"><input data-i="${i}" data-k="p" type="number" min="0" step="any" value="${esc(it.p)}" placeholder="0"><output id="a${i}">${m0((+it.q||0)*(+it.p||0))}</output><button class="x" type="button" data-del="${i}" tabindex="-1" title="Remove">×</button></div>`).join('');
+}
+function fill(){$$('[data-f]').forEach(e=>e.value=cur[e.dataset.f]??'');$('#phHint').hidden=true;rowsHtml();refresh()}
+function fit(){const p=$('.preview'),sh=$('#sheet');if(!p.offsetWidth)return;sh.style.zoom=1;sh.style.zoom=Math.min(1,(p.clientWidth-4)/sh.offsetWidth)}
+function refresh(){
+ $('#timeBox').hidden=!db.settings.showTime;
+ const g=db.settings.gstOn||cur.tt!=='none';$('#gstB').hidden=!g;$('#gstA').hidden=!g||cur.tt==='none';
+ gstVis();
+ cur.items.forEach((it,i)=>{const o=$('#a'+i);if(o)o.textContent=m0((+it.q||0)*(+it.p||0))});
+ $('#gtot').textContent=CUR()+calc(cur).grand.toLocaleString('en-IN');
+ const sh=$('#sheet');const S=db.settings,pw=posWidthMm(S),pf=posFontPx(pw);sh.className='sheet '+S.paper;sh.style.setProperty('--a',S.accent);sh.style.setProperty('--pw',pw+'mm');sh.style.setProperty('--pf',pf+'px');document.documentElement.style.setProperty('--pw',pw+'mm');sh.innerHTML=sheet(cur);fit();
+}
+function posWidthMm(S){S=S||db.settings;if(S.posW==='58')return 48;if(S.posW==='custom')return Math.max(25,Math.min(300,+S.posWCustom||72));return 72}
+function posFontPx(w){return Math.max(8,Math.min(14,10.5+((w??posWidthMm())-48)*0.0625)).toFixed(1)}
+function gstVis(){
+ const S=db.settings,isCgst=cur.tt==='cgst',cOff=S.cgstMode==='off',sOff=S.sgstMode==='off';
+ $('#gstC').hidden=!isCgst||(cOff&&sOff);
+ $('#wCgst').hidden=!isCgst||cOff;$('#wSgst').hidden=!isCgst||sOff;
+ $('#incCgst').checked=cur.cgstOn!==false;$('#incSgst').checked=cur.sgstOn!==false;
+}
+$('#incCgst').onchange=e=>{cur.cgstOn=e.target.checked;db.settings.lastCgstOn=e.target.checked;persist();refresh()};
+$('#incSgst').onchange=e=>{cur.sgstOn=e.target.checked;db.settings.lastSgstOn=e.target.checked;persist();refresh()};
+function applyPaper(){const S=db.settings;$('#pg').textContent=S.paper==='pos'?'@page{margin:2mm 0}':`@page{size:${S.paper==='a5'?'A5':'A4'};margin:10mm}`}
+function applyCurrency(){const c=CUR();const l=$('#lblPriceCol');if(l)l.textContent='Price '+c;const o=$('#optAmtCur');if(o)o.textContent=c+' amount';const pp=$('#pp');if(pp)pp.placeholder='Price '+c;const th=$('#thPriceCur');if(th)th.textContent='Price '+c+' (click to edit)'}
+function posVis(){const b=$('#posBox');if(b)b.hidden=db.settings.paper!=='pos';const c=$('#posCustomBox');if(c)c.hidden=db.settings.paper!=='pos'||db.settings.posW!=='custom'}
+function lists(){
+ $('#dl-c').innerHTML=Object.values(db.customers).map(c=>`<option value="${esc(c.n)}">`).join('');
+ $('#dl-ph').innerHTML=Object.values(db.customers).filter(c=>c.phone).map(c=>`<option value="${esc(c.phone)}">${esc(c.n)}</option>`).join('');
+ $('#dl-p').innerHTML=Object.values(db.products).map(p=>`<option value="${esc(p.n)}">`).join('');
+}
+$('#v-new').addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.f){const f=t.dataset.f;cur[f]=t.value;if(f==='no')cur.ne=1;
+  if(f==='cust'||f==='addr')cur.af=0;if(f==='phone')phoneFill();
+  if(f==='date'&&!cur.id&&!cur.ne){cur.no=nextNo(cur.date);$('[data-f=no]').value=cur.no}
+  if(f==='tt'){db.settings.lastTt=t.value;persist()}}
+ else if(t.dataset.k){const it=cur.items[t.dataset.i];it[t.dataset.k]=t.value;if(t.dataset.k==='p')it.auto=false}
+ else return;
+ refresh();
+});
+$('#v-new').addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.k==='n'){const p=db.products[t.value.trim().toLowerCase()],it=cur.items[t.dataset.i];
+  if(p&&(!(+it.p)||it.auto)){it.p=p.p;it.auto=true;const pi=t.closest('.ir')?.querySelector('[data-k=p]');if(pi)pi.value=p.p;refresh()}}
+ if(t.dataset.f==='cust'){const c=db.customers[t.value.trim().toLowerCase()];
+  if(c){if(!cur.phone){cur.phone=c.phone||'';$('[data-f=phone]').value=cur.phone}if(!cur.addr){cur.addr=c.addr||'';$('[data-f=addr]').value=cur.addr}refresh()}}
+});
+$('#v-new').addEventListener('click',e=>{
+ const d=e.target.dataset.del;if(d===undefined)return;
+ cur.items.splice(+d,1);if(!cur.items.length)cur.items.push({n:'',q:1,p:''});rowsHtml();refresh();
+});
+$('#v-new').addEventListener('keydown',e=>{
+ const t=e.target;
+ if(e.key==='Enter'&&t.dataset.k){e.preventDefault();const i=+t.dataset.i,order=['n','q','p'],k=order.indexOf(t.dataset.k);
+  if(k<2){$(`[data-i="${i}"][data-k="${order[k+1]}"]`).focus()}
+  else{if(i===cur.items.length-1){cur.items.push({n:'',q:1,p:''});rowsHtml();refresh()}$(`[data-i="${i+1}"][data-k="n"]`).focus()}}
+});
+$('#v-new').addEventListener('focusin',e=>{if(e.target.dataset.k&&e.target.tagName==='INPUT')e.target.select()});
+$('#addRow').onclick=()=>{cur.items.push({n:'',q:1,p:''});rowsHtml();$(`[data-i="${cur.items.length-1}"][data-k="n"]`).focus()};
+
+function save(){
+ const its=cur.items.filter(i=>String(i.n).trim()&&+i.q>0);
+ if(!its.length){toast('Add at least one item',1);return false}
+ if(!cur.no.trim()){toast('Invoice number is empty',1);return false}
+ if(db.invoices.some(x=>x.no===cur.no&&x.id!==cur.id)){toast('Invoice number already used',1);return false}
+ cur.items=its.map(i=>({n:String(i.n).trim(),q:+i.q,p:+i.p||0}));
+ cur.cust=cur.cust.trim()||'Walk-in Customer';cur.total=calc(cur).grand;
+ if(!cur.id){cur.id=Date.now()+'';db.invoices.push(clone(cur))}else{const k=db.invoices.findIndex(x=>x.id===cur.id);k<0?db.invoices.push(clone(cur)):db.invoices[k]=clone(cur)}
+ cur.items.forEach(i=>{const k=i.n.toLowerCase();if(!db.products[k])db.products[k]={n:i.n,p:i.p}});
+ if(cur.cust!=='Walk-in Customer'){const k=cur.cust.toLowerCase(),o=db.customers[k]||{since:cur.date};db.customers[k]={...o,n:cur.cust,phone:cur.phone||o.phone||'',addr:cur.addr||o.addr||''}}
+ persist();lists();histRender();fill();toast('Saved '+cur.no);return true;
+}
+function newBill(){cur=blank();fill();$('[data-f=cust]').focus()}
+$('#bSave').onclick=save;
+$('#bPrint').onclick=()=>{if(save()){pendingNew=true;setTimeout(()=>window.print(),80)}};
+let pendingDownload=false;
+function downloadTip(){if(!localStorage.getItem('dlTipSeen')){toast('In the dialog, choose "Save as PDF" (or "Microsoft Print to PDF") as the printer, then Save.');try{localStorage.setItem('dlTipSeen','1')}catch(e){}}}
+$('#bDownload').onclick=()=>{if(save()){downloadTip();pendingDownload=true;setTimeout(()=>window.print(),80)}};
+$('#bNew').onclick=newBill;
+$('#bSample').onclick=()=>{cur={...blank(),no:'INV/2026/00125',ne:1,date:today(),cust:'Jordan Lee',addr:'12 Riverside Drive, Springfield',mode:'Card',disc:5,dt:'pct',tt:db.settings.gstOn?'cgst':'none',tr:db.settings.taxRate||18,
+ items:[['Office Chair',1,250],['Standing Desk',1,180],['Desk Lamp',2,20],['Monitor Stand',1,220],['Wireless Mouse',1,50]].map(([n,q,p])=>({n,q,p}))};fill()};
+window.addEventListener('beforeprint',()=>{$('#sheet').style.zoom=1;document.title=document.body.classList.contains('prep')?('Sales report '+$('#rlbl').textContent.replace(/\s+/g,' ')):cur.no.replace(/[\/\\]/g,'-')});
+window.addEventListener('afterprint',()=>{document.title='Billing';if(document.body.classList.contains('prep')){document.body.classList.remove('prep');if(pgSaved!==null){$('#pg').textContent=pgSaved;pgSaved=null}return}fit();if(pendingNew){pendingNew=false;newBill()}pendingDownload=false});
+window.addEventListener('resize',fit);
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'){e.preventDefault();$('#bPrint').click()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save()}
+});
+
+/* ---------- history ---------- */
+function histRender(){
+ const q=$('#q').value.trim().toLowerCase(),m=$('#fm').value,md=$('#fmode').value;
+ const hay=i=>(i.no+' '+i.cust+' '+(i.phone||'')+' '+i.items.map(x=>x.n).join(' ')).toLowerCase();
+ const list=db.invoices.filter(i=>(!q||q.split(/\s+/).every(w=>hay(i).includes(w)))&&(!m||i.date.startsWith(m))&&(!md||i.mode===md)).sort((a,b)=>b.date.localeCompare(a.date)||b.no.localeCompare(a.no));
+ $('#hb').innerHTML=list.map(i=>`<tr><td>${esc(i.no)}</td><td>${dmy(i.date)}${db.settings.showTime&&i.time?' '+i.time:''}</td><td>${esc(i.cust)}</td><td>${esc(i.mode)}</td><td class="n">${CUR()}${Number(i.total).toLocaleString('en-IN')}</td><td class="n"><button class="btn s" data-open="${i.id}">Open</button> <button class="btn s" data-dl="${i.id}">Download</button> <button class="btn s" data-prt="${i.id}">Print</button> <button class="btn s d" data-rm="${i.id}">Delete</button></td></tr>`).join('')||'<tr><td colspan="6" style="text-align:center;color:var(--mut);padding:24px">No bills yet</td></tr>';
+ $('#hsum').textContent=`${list.length} bills · ${CUR()}${list.reduce((a,i)=>a+i.total,0).toLocaleString('en-IN')}`;
+}
+$('#q').oninput=$('#fm').oninput=$('#fmode').onchange=histRender;
+$('#hClear').onclick=()=>{$('#q').value=$('#fm').value=$('#fmode').value='';histRender();$('#q').focus()};
+$('#hb').addEventListener('click',e=>{
+ const d=e.target.dataset,id=d.open||d.prt||d.dl||d.rm;if(!id)return;const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
+ if(d.rm){if(confirm(`Delete ${inv.no}? This cannot be undone.`)){db.invoices=db.invoices.filter(x=>x.id!==id);persist();histRender()}return}
+ cur=clone(inv);cur.ne=1;fill();show('new');
+ if(d.prt)setTimeout(()=>window.print(),120);
+ if(d.dl){downloadTip();setTimeout(()=>window.print(),120)}
+});
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('#bCsv').onclick=()=>{
+ const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+ const rows=[['Invoice','Date','Customer','Phone','Mode','Subtotal','Discount','Taxable','CGST','SGST','IGST','RoundOff','Total','Items']];
+ db.invoices.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(i=>{const c=calc(i);rows.push([i.no,i.date,i.cust,i.phone||'',i.mode,c.sub,c.d,c.tx,c.c,c.s,c.ig,c.ro,c.grand,i.items.map(x=>`${x.n} x${x.q}`).join('; ')])});
+ dl('sales-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
+};
+
+/* ---------- products ---------- */
+function prodRender(){
+ const q=$('#pq').value.trim().toLowerCase();
+ const list=Object.entries(db.products).filter(([k])=>!q||k.includes(q)).sort((a,b)=>a[1].n.localeCompare(b[1].n));
+ $('#pb').innerHTML=list.map(([k,p])=>`<tr><td><input data-pk="${esc(k)}" data-pf="n" value="${esc(p.n)}"></td><td class="n"><input data-pk="${esc(k)}" data-pf="p" type="number" min="0" step="any" value="${esc(p.p)}" style="text-align:right"></td><td class="n"><button class="btn s d" data-pdel="${esc(k)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="3" style="text-align:center;color:var(--mut);padding:24px">No products yet – add one above</td></tr>';
+ $('#pcount').textContent=Object.keys(db.products).length+' products';
+}
+$('#pAdd').onclick=()=>{
+ const n=$('#pn').value.trim(),p=+$('#pp').value;
+ if(!n){toast('Enter a product name',1);return}if(!(p>=0)||$('#pp').value===''){toast('Enter a price',1);return}
+ const k=n.toLowerCase(),had=!!db.products[k];db.products[k]={n,p};persist();lists();prodRender();
+ $('#pn').value=$('#pp').value='';$('#pn').focus();toast(had?'Price updated':'Product added');
+};
+$('#v-prod').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.id==='pn'||e.target.id==='pp')){e.preventDefault();e.target.id==='pn'?$('#pp').focus():$('#pAdd').click()}});
+$('#pq').oninput=prodRender;
+$('#pb').addEventListener('change',e=>{
+ const t=e.target,k=t.dataset.pk;if(!k||!db.products[k])return;
+ if(t.dataset.pf==='p'){db.products[k].p=+t.value||0;persist();toast('Price saved');return}
+ const n=t.value.trim(),nk=n.toLowerCase();
+ if(!n||(nk!==k&&db.products[nk])){toast(n?'That product already exists':'Name cannot be empty',1);prodRender();return}
+ const o=db.products[k];delete db.products[k];db.products[nk]={n,p:o.p};persist();lists();prodRender();toast('Renamed');
+});
+$('#pb').addEventListener('click',e=>{const k=e.target.dataset.pdel;if(!k)return;
+ if(confirm(`Delete "${db.products[k].n}" from the product list? (Old bills are not changed.)`)){delete db.products[k];persist();lists();prodRender()}});
+
+/* ---------- settings ---------- */
+function setRender(){
+ $('#sf').innerHTML=`
+ <div class="subcard"><h4>Business details</h4><div class="r r2">
+  <div style="grid-column:1/-1"><label>Shop / business name</label><input data-s="name"></div>
+  <div style="grid-column:1/-1"><label>Tagline (optional)</label><input data-s="tag"></div>
+  <div style="grid-column:1/-1"><label>Address</label><textarea rows="2" data-s="addr"></textarea></div>
+  <div><label>Phone</label><input data-s="phone"></div>
+  <div><label>Email</label><input data-s="email"></div>
+  <div style="grid-column:1/-1"><label>Logo (optional)</label><input type="file" id="logo" accept="image/*"> <button class="btn s" id="logoX" type="button">Remove logo</button></div>
+ </div></div>
+ <div class="subcard"><h4>Invoicing &amp; tax</h4><div class="r r2">
+  <div><label>Invoice prefix (e.g. INV)</label><input data-s="prefix"></div>
+  <div><label>Start invoice no. from</label><input type="number" step="any" data-s="start"></div>
+  <div><label>Tax on bills</label><select data-s="gstOn"><option value="1">ON</option><option value="0">OFF (no tax anywhere – simple invoicing)</option></select></div>
+  <div id="sTaxType"><label>Default tax type</label><select data-s="taxType"><option value="cgst">CGST + SGST (India, same state)</option><option value="igst">IGST (India, other state)</option><option value="none">No tax</option></select></div>
+  <div id="sGstRate"><label>Default tax rate %</label><input type="number" step="any" data-s="taxRate"></div>
+  <div><label>Tax ID / GSTIN (optional)</label><input data-s="gstin"></div>
+  <div id="sCgst"><label>CGST</label><select data-s="cgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show CGST</option></select></div>
+  <div id="sSgst"><label>SGST</label><select data-s="sgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show SGST</option></select></div>
+  <div><label>Currency symbol</label><input data-s="currency" placeholder="₹, $, €, £…"></div>
+ </div></div>
+ <div class="subcard"><h4>Receipt &amp; appearance</h4><div class="r r2">
+  <div><label>Print format</label><select data-s="paper"><option value="a4">A4 (full page)</option><option value="a5">A5 (half page)</option><option value="pos">POS receipt (thermal roll)</option></select></div>
+  <div id="posBox"><label>POS roll size</label><select data-s="posW"><option value="80">80 mm (3 inch)</option><option value="58">58 mm (2 inch)</option><option value="custom">Custom width…</option></select></div>
+  <div id="posCustomBox"><label>Custom printable width (mm)</label><input type="number" min="25" max="300" step="1" data-s="posWCustom"></div>
+  <div><label>Show time on bills</label><select data-s="showTime"><option value="1">ON (24-hour)</option><option value="0">OFF</option></select></div>
+  <div><label>Accent colour (on the printed bill)</label><input type="color" data-s="accent" style="height:36px;padding:2px"></div>
+  <div><label>UPI ID (optional)</label><input data-s="upi"></div>
+  <div style="grid-column:1/-1"><label>Terms &amp; conditions</label><textarea rows="2" data-s="terms"></textarea></div>
+  <div style="grid-column:1/-1"><label>Footer thank-you line</label><input data-s="thanks"></div>
+ </div></div>`;
+ $$('[data-s]').forEach(e=>e.value=db.settings[e.dataset.s]??'');
+ $('[data-s=gstOn]').value=db.settings.gstOn?'1':'0';$('[data-s=showTime]').value=db.settings.showTime!==false?'1':'0';posVis();settingsGstVis();applyCurrency();
+}
+function settingsGstVis(){
+ const on=db.settings.gstOn,none=db.settings.taxType==='none';
+ $('#sTaxType').hidden=!on;$('#sGstRate').hidden=!on||none;$('#sCgst').hidden=!on||none;$('#sSgst').hidden=!on||none;
+}
+$('#sf').addEventListener('input',e=>{
+ const k=e.target.dataset.s;if(!k)return;
+ db.settings[k]=(k==='gstOn'||k==='showTime')?e.target.value==='1':['start','taxRate','posWCustom'].includes(k)?(+e.target.value||0):e.target.value;
+ persist();if(k==='paper'||k==='posW'){applyPaper();posVis()}if(k==='gstOn'||k==='taxType')settingsGstVis();if(k==='currency')applyCurrency();if(k==='showTime')refresh();
+ if(!cur.id&&!cur.ne)cur.no=nextNo(cur.date);if(k==='taxType')db.settings.lastTt=e.target.value;if((k==='taxType'||k==='gstOn')&&!cur.id)cur.tt=db.settings.gstOn?db.settings.taxType:'none';if(k==='taxRate'&&!cur.id)cur.tr=e.target.value;
+ $$('[data-f=no]').forEach(x=>x.value=cur.no);$$('[data-f=tt]').forEach(x=>x.value=cur.tt);$$('[data-f=tr]').forEach(x=>x.value=cur.tr);refresh();
+});
+$('#sf').addEventListener('change',e=>{
+ if(e.target.id!=='logo'||!e.target.files[0])return;
+ const img=new Image,fr=new FileReader;
+ fr.onload=()=>{img.onload=()=>{const k=Math.min(1,320/img.width),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);db.settings.logo=c.toDataURL('image/png');persist();refresh();toast('Logo added')};img.src=fr.result};
+ fr.readAsDataURL(e.target.files[0]);
+});
+$('#sf').addEventListener('click',e=>{if(e.target.id==='logoX'){db.settings.logo='';persist();refresh()}});
+function backup(){db.lastBackup=Date.now();persist();dl(`billing-backup-${today()}.json`,JSON.stringify(db),'application/json');bkCheck();toast('Backup downloaded')}
+$('#bExp').onclick=backup;$('#bk').onclick=backup;
+$('#bImp').onclick=()=>$('#fImp').click();
+$('#fImp').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;const fr=new FileReader;
+ fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!Array.isArray(d.invoices))throw 0;
+  const ds=d.invoices.map(i=>i.date).filter(Boolean).sort(),span=ds.length?` (${dmy(ds[0])} to ${dmy(ds[ds.length-1])})`:'';
+  if(!confirm(`Restore this backup?\n\nBackup has ${d.invoices.length} bills${span}.\nRight now you have ${db.invoices.length} bills.\n\nThis REPLACES the current data. A safety copy of the current data will be downloaded first.`))return;
+  if(db.invoices.length||Object.keys(db.products).length)dl(`before-restore-${today()}.json`,JSON.stringify(db),'application/json');
+  db={...clone(DEF),...d,settings:{...DEF.settings,...d.settings}};if(db.settings.paper==='t80'){db.settings.paper='pos';db.settings.posW='80'}persist();init();toast('Backup restored')}catch(x){toast('Not a valid backup file',1)}};
+ fr.readAsText(f);e.target.value='';
+};
+function bkCheck(){$('#bk').hidden=!(db.invoices.length&&Date.now()-db.lastBackup>7*864e5)}
+
+/* ---------- danger zone: erase all data ---------- */
+function dzReset(){$('#dzBox').classList.remove('on');$('#dzWord').value='';$('#dzGo').disabled=true}
+$('#bDZOpen').onclick=()=>{$('#dzBox').classList.add('on');$('#dzWord').focus()};
+$('#dzCancel').onclick=dzReset;
+$('#dzWord').oninput=e=>{$('#dzGo').disabled=e.target.value.trim().toLowerCase()!=='confirm'};
+$('#dzWord').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('#dzGo').disabled)$('#dzGo').click()});
+$('#dzGo').onclick=()=>{
+ if($('#dzWord').value.trim().toLowerCase()!=='confirm')return;
+ if(!confirm(`Erase ALL ${db.invoices.length} bills, ${Object.keys(db.products).length} products and ${Object.keys(db.customers).length} customers?\n\nA safety backup will be downloaded first. This cannot be undone from inside the app.`))return;
+ const stamp=today()+'-'+new Date().toTimeString().slice(0,8).replace(/:/g,'');
+ const bkName=`before-erase-backup-${stamp}.json`;
+ dl(bkName,JSON.stringify(db),'application/json');
+ db={...clone(DEF),settings:db.settings,lastBackup:Date.now()};
+ persist();lists();setRender();histRender();repRender();custList();bkCheck();cur=blank();fill();
+ dzReset();
+ toast(`All data erased. Safety backup saved as "${bkName}" in your Downloads folder.`);
+ setTimeout(()=>alert(`Safety backup saved before erasing:\n\n  File name: ${bkName}\n  Location: your browser's Downloads folder\n  (usually ~/Downloads on this PC)\n\nYour older automatic backups were not touched — they are still in the "backups" folder next to billing.html.\n\nTo undo this, go to Settings → Restore backup… and choose that file.`),150);
+};
+
+/* ---------- reports ---------- */
+const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const rs=x=>CUR()+Math.round(x).toLocaleString('en-IN');
+let rp='today';
+function rRange(p){
+ const t=today(),d=new Date(t+'T00:00:00');
+ if(p==='today')return[t,t];
+ if(p==='yday'){const y=addDays(t,-1);return[y,y]}
+ if(p==='week')return[addDays(t,-((d.getDay()+6)%7)),t];
+ if(p==='month')return[t.slice(0,8)+'01',t];
+ if(p==='lmonth')return[ymd(new Date(d.getFullYear(),d.getMonth()-1,1)),ymd(new Date(d.getFullYear(),d.getMonth(),0))];
+ if(p==='year')return[t.slice(0,4)+'-01-01',t];
+ let a=$('#rf').value||t,b=$('#rt').value||t;if(a>b)[a,b]=[b,a];return[a,b];
+}
+function stats(a,b){
+ const s={n:0,sales:0,tax:0,disc:0,qty:0,pend:0,modes:{},prods:{},custs:{},days:{}};
+ db.invoices.forEach(i=>{
+  if(!(i.date>=a&&i.date<=b))return;
+  const c=calc(i);s.n++;s.sales+=c.grand;s.tax+=c.c+c.s+c.ig;s.disc+=c.d;
+  if(/credit|pending/i.test(i.mode))s.pend+=c.grand;
+  const m=s.modes[i.mode]||(s.modes[i.mode]={n:0,v:0});m.n++;m.v+=c.grand;
+  s.days[i.date]=(s.days[i.date]||0)+c.grand;
+  if(i.cust&&i.cust!=='Walk-in Customer'){const k=i.cust.toLowerCase(),u=s.custs[k]||(s.custs[k]={n:i.cust,b:0,v:0});u.b++;u.v+=c.grand}
+  i.items.forEach(x=>{const k=String(x.n).toLowerCase(),p=s.prods[k]||(s.prods[k]={n:x.n,q:0,v:0});p.q+=+x.q||0;p.v+=(+x.q||0)*(+x.p||0);s.qty+=+x.q||0});
+ });
+ return s;
+}
+function repRender(){
+ const [a,b]=rRange(rp),len=dayDiff(a,b)+1;
+ $('#rhead').textContent='Sales report – '+db.settings.name;
+ $('#rlbl').textContent=a===b?dmy(a):dmy(a)+'  to  '+dmy(b);
+ const s=stats(a,b),ps=stats(addDays(a,-len),addDays(a,-1));
+ const ch=ps.sales?Math.round((s.sales-ps.sales)/ps.sales*100):null;
+ const K=(l,v,sub)=>`<div class="kpi"><small>${l}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`;
+ $('#kpis').innerHTML=
+  K('Total sales',rs(s.sales),ch===null?(ps.n?'':'no bills in previous period'):`<em class="${ch>=0?'up':'dn'}">${ch>=0?'▲':'▼'} ${Math.abs(ch)}%</em> vs previous ${len} day${len>1?'s':''}`)+
+  K('Bills',s.n)+K('Average bill',rs(s.n?s.sales/s.n:0))+K('Items sold',m0(s.qty))+
+  K('Tax collected',inr(s.tax))+K('Discount given',inr(s.disc))+K('Credit pending',rs(s.pend));
+ /* chart: one bar per day (up to 62 days), otherwise per month */
+ const pts=[];
+ if(len<=62){for(let d=a;d<=b;d=addDays(d,1))pts.push([d.slice(8)+'/'+d.slice(5,7),s.days[d]||0,dmy(d)]);$('#chTitle').textContent='Sales by day'}
+ else{const mm={};for(const d in s.days)mm[d.slice(0,7)]=(mm[d.slice(0,7)]||0)+s.days[d];
+  let y=+a.slice(0,4),mo=+a.slice(5,7);const ey=+b.slice(0,4),em=+b.slice(5,7);
+  while(y<ey||(y===ey&&mo<=em)){const k=y+'-'+String(mo).padStart(2,'0');pts.push([MN[mo-1]+' '+String(y).slice(2),mm[k]||0,MN[mo-1]+' '+y]);if(++mo>12){mo=1;y++}}
+  $('#chTitle').textContent='Sales by month'}
+ const mx=Math.max(1,...pts.map(p=>p[1])),step=Math.ceil(pts.length/16);
+ $('#chart').innerHTML=pts.map((p,k)=>`<div class="bc" title="${p[2]}: ${rs(p[1])}"><div class="bw"><i style="height:${(p[1]/mx*100).toFixed(1)}%"></i></div><span>${k%step?'':p[0]}</span></div>`).join('');
+ const best=pts.reduce((m,p)=>p[1]>m[1]?p:m,['',0,'']);
+ $('#chNote').textContent=s.n?(pts.length>1&&best[1]?`Best: ${best[2]} – ${rs(best[1])}. `:'')+'Hover a bar to see its amount.':'No bills in this period.';
+ const bar=(v,m)=>`<div class="mb"><i style="width:${m?(v/m*100).toFixed(1):0}%"></i></div>`,none=c=>`<tr><td colspan="${c}" style="text-align:center;color:var(--mut);padding:16px">No data</td></tr>`;
+ const P=Object.values(s.prods).sort((x,y)=>y.v-x.v).slice(0,10),pm=P[0]?.v||0;
+ $('#rProd').innerHTML=P.map(p=>`<tr><td>${esc(p.n)}${bar(p.v,pm)}</td><td class="n">${m0(p.q)}</td><td class="n">${rs(p.v)}</td></tr>`).join('')||none(3);
+ const M=Object.entries(s.modes).sort((x,y)=>y[1].v-x[1].v);
+ $('#rMode').innerHTML=M.map(([k,m])=>`<tr><td>${esc(k)}${bar(m.v,s.sales)}</td><td class="n">${m.n}</td><td class="n">${rs(m.v)}</td></tr>`).join('')||none(3);
+ const C=Object.values(s.custs).sort((x,y)=>y.v-x.v).slice(0,5),cm=C[0]?.v||0;
+ $('#rCust').innerHTML=C.map(c=>`<tr><td>${esc(c.n)}${bar(c.v,cm)}</td><td class="n">${c.b}</td><td class="n">${rs(c.v)}</td></tr>`).join('')||none(3);
+}
+$('#rseg').addEventListener('click',e=>{
+ const p=e.target.dataset.p;if(!p)return;rp=p;
+ $$('#rseg button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ $('#rcust').hidden=p!=='custom';
+ if(p==='custom'&&!$('#rf').value){$('#rf').value=today().slice(0,8)+'01';$('#rt').value=today()}
+ repRender();
+});
+$('#rf').oninput=$('#rt').oninput=repRender;
+let pgSaved=null;
+$('#rPrint').onclick=()=>{pgSaved=$('#pg').textContent;$('#pg').textContent='@page{size:A4;margin:12mm}';document.body.classList.add('prep');setTimeout(()=>window.print(),60)};
+
+/* ---------- customers ---------- */
+const ph=x=>String(x||'').replace(/\D/g,'').slice(-10);
+function custBills(c){const p=ph(c.phone),n=String(c.n).toLowerCase();return db.invoices.filter(i=>(p.length>=10&&ph(i.phone)===p)||String(i.cust).toLowerCase()===n)}
+function custByPhone(v){
+ const p=ph(v);if(p.length<10)return null;
+ const c=Object.values(db.customers).find(c=>ph(c.phone)===p);if(c)return c;
+ const inv=db.invoices.filter(i=>ph(i.phone)===p&&i.cust&&i.cust!=='Walk-in Customer').sort((a,b)=>b.date.localeCompare(a.date))[0];
+ return inv?{n:inv.cust,phone:inv.phone,addr:inv.addr||'',fromBill:1}:null;
+}
+function phoneFill(force){
+ const c=custByPhone(cur.phone),h=$('#phHint');
+ if(!c){h.hidden=true;return}
+ h.hidden=false;h.textContent=(c.fromBill?'↺ Found in past bills: ':'✓ Customer: ')+c.n+(force||!cur.cust.trim()||cur.af?'':'  (click to use these details)');
+ if(force||!cur.cust.trim()||cur.af){cur.cust=c.n;$('[data-f=cust]').value=c.n;cur.addr=c.addr||'';$('[data-f=addr]').value=cur.addr;cur.af=1;h.textContent=(c.fromBill?'↺ Found in past bills: ':'✓ Customer: ')+c.n}
+}
+$('#phHint').onclick=()=>{phoneFill(true);refresh()};
+function custCheck(n,p,selfKey){
+ if(!n){toast('Enter the customer name',1);return false}
+ const k=n.toLowerCase();if(k==='walk-in customer'){toast('Choose a different name',1);return false}
+ if(k!==selfKey&&db.customers[k]){toast('A customer with this name already exists',1);return false}
+ const d=ph(p);if(d&&d.length<10){toast('Phone number should have 10 digits',1);return false}
+ const dup=d&&Object.entries(db.customers).find(([kk,c])=>kk!==selfKey&&ph(c.phone)===d);
+ if(dup){toast('This phone is already saved for '+dup[1].n,1);return false}
+ return true;
+}
+function custRender(){
+ const q=$('#cq').value.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+ const rows=Object.entries(db.customers).map(([k,c])=>{const b=custBills(c);return{k,c,n:b.length,t:b.reduce((a,i)=>a+calc(i).grand,0),last:b.reduce((m,i)=>i.date>m?i.date:m,'')}})
+  .filter(r=>!q||String(r.c.n).toLowerCase().includes(q)||(qd.length>=3&&ph(r.c.phone).includes(qd)))
+  .sort((a,b)=>b.last.localeCompare(a.last)||String(a.c.n).localeCompare(b.c.n));
+ $('#cb').innerHTML=rows.map(r=>`<tr class="cr" data-ck="${esc(r.k)}"><td><b>${esc(r.c.n)}</b></td><td>${esc(r.c.phone||'')}</td><td class="n">${r.n}</td><td class="n">${rs(r.t)}</td><td>${r.last?dmy(r.last):'—'}</td><td class="n"><button class="btn s" data-cv="${esc(r.k)}">View</button> <button class="btn s d" data-cdel="${esc(r.k)}">Delete</button></td></tr>`).join('')||`<tr><td colspan="6" style="text-align:center;color:var(--mut);padding:24px">${q?'No customer matches your search':'No customers yet – click “+ New customer”'}</td></tr>`;
+ $('#ccount').textContent=Object.keys(db.customers).length+' customers';
+}
+function custDelete(k){
+ const c=db.customers[k];if(!c)return;
+ if(!confirm(`Delete customer "${c.n}"?\n\nOnly the customer profile is removed. Their old bills are NOT deleted.`))return;
+ delete db.customers[k];persist();lists();custList();toast('Customer deleted');
+}
+function custList(){cKey=null;$('#cDet').hidden=true;$('#cList').hidden=false;custRender()}
+let cKey=null;
+function custOpen(k){if(!db.customers[k])return;cKey=k;$('#cList').hidden=true;$('#cDet').hidden=false;custDetail();window.scrollTo(0,0)}
+function custDetail(){
+ const c=db.customers[cKey];if(!c){custList();return}
+ $('#cName').textContent=c.n+(c.phone?'  ·  '+c.phone:'');
+ $('#cd-n').value=c.n;$('#cd-p').value=c.phone||'';$('#cd-g').value=c.gstin||'';$('#cd-a').value=c.addr||'';$('#cd-o').value=c.notes||'';
+ const b=custBills(c).sort((x,y)=>y.date.localeCompare(x.date)||y.no.localeCompare(x.no));
+ const tot=b.reduce((a,i)=>a+calc(i).grand,0),pend=b.filter(i=>/credit|pending/i.test(i.mode)).reduce((a,i)=>a+calc(i).grand,0);
+ const K=(l,v)=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`;
+ $('#cKpi').innerHTML=K('Total spent',rs(tot))+K('Bills',b.length)+K('Average bill',rs(b.length?tot/b.length:0))+K('Credit pending',rs(pend))+K('Last bill',b[0]?dmy(b[0].date):'—');
+ $('#cdb').innerHTML=b.map(i=>`<tr><td>${esc(i.no)}</td><td>${dmy(i.date)}</td><td>${esc(i.mode)}</td><td class="n">${rs(calc(i).grand)}</td><td class="n"><button class="btn s" data-bo="${i.id}">Open</button> <button class="btn s" data-bp="${i.id}">Print</button></td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--mut);padding:20px">No bills yet</td></tr>';
+ $('#cdSince').textContent=(c.since?'Customer since '+dmy(c.since)+'. ':'')+'Bills are matched by phone number or name.';
+}
+$('#cq').oninput=custRender;
+$('#cNewBtn').onclick=()=>{$('#cNew').hidden=false;$('#nc-n').focus()};
+$('#nc-cancel').onclick=()=>{$('#cNew').hidden=true;['n','p','g','a','o'].forEach(x=>$('#nc-'+x).value='')};
+$('#nc-save').onclick=()=>{
+ const n=$('#nc-n').value.trim(),p=$('#nc-p').value.trim();
+ if(!custCheck(n,p,null))return;
+ db.customers[n.toLowerCase()]={n,phone:p,gstin:$('#nc-g').value.trim(),addr:$('#nc-a').value.trim(),notes:$('#nc-o').value.trim(),since:today()};
+ persist();lists();$('#nc-cancel').click();custRender();toast('Customer added');
+};
+$('#cb').addEventListener('click',e=>{
+ const d=e.target.dataset;if(d.cdel){custDelete(d.cdel);return}
+ const tr=e.target.closest('tr[data-ck]');if(tr)custOpen(tr.dataset.ck);
+});
+$('#cBack').onclick=custList;
+$('#cDel').onclick=()=>custDelete(cKey);
+$('#cdSave').onclick=()=>{
+ const o=db.customers[cKey];if(!o)return;
+ const n=$('#cd-n').value.trim(),p=$('#cd-p').value.trim();
+ if(!custCheck(n,p,cKey))return;
+ const nk=n.toLowerCase();delete db.customers[cKey];
+ db.customers[nk]={...o,n,phone:p,gstin:$('#cd-g').value.trim(),addr:$('#cd-a').value.trim(),notes:$('#cd-o').value.trim()};
+ cKey=nk;persist();lists();custDetail();toast('Customer saved');
+};
+$('#cBill').onclick=()=>{const c=db.customers[cKey];if(!c)return;cur=blank();cur.cust=c.n;cur.phone=c.phone||'';cur.addr=c.addr||'';cur.af=1;fill();show('new');$('[data-k=n]')?.focus()};
+$('#cdb').addEventListener('click',e=>{
+ const d=e.target.dataset,id=d.bo||d.bp;if(!id)return;const inv=db.invoices.find(x=>x.id===id);if(!inv)return;
+ cur=clone(inv);cur.ne=1;fill();show('new');if(d.bp)setTimeout(()=>window.print(),120);
+});
+
+/* ---------- theme ---------- */
+function applyThemeIcon(){const b=$('#themeToggle');if(b)b.textContent=document.documentElement.getAttribute('data-theme')==='dark'?'☀️':'🌙'}
+$('#themeToggle').onclick=()=>{
+ const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+ if(isDark){document.documentElement.removeAttribute('data-theme');try{localStorage.setItem('billing_theme','light')}catch(e){}}
+ else{document.documentElement.setAttribute('data-theme','dark');try{localStorage.setItem('billing_theme','dark')}catch(e){}}
+ applyThemeIcon();
+};
+applyThemeIcon();
+
+/* ---------- tabs / init ---------- */
+function show(v){$$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));if(v==='hist')histRender();if(v==='rep')repRender();if(v==='cust')custList();if(v==='prod')prodRender();if(v==='new')fit()}
+$$('.tab').forEach(b=>b.onclick=()=>show(b.dataset.v));
+function init(){applyPaper();applyCurrency();lists();setRender();histRender();bkCheck();cur=blank();fill()}
+init();
+</script>
+</body>
+</html>

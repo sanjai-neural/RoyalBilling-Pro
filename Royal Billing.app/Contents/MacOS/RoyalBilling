@@ -1,0 +1,63 @@
+#!/bin/bash
+# Royal Billing launcher for macOS - starts the Billing Server in the
+# background (no Terminal window). The server opens the billing window itself.
+# The app can be moved anywhere; it remembers where the Royal Billing folder is.
+# The app can live anywhere (Applications, Desktop, Dock). It finds the
+# Royal Billing folder like this:
+#   1. the folder the app is sitting in, if BillingServer-Mac is there
+#   2. the folder remembered from last time
+#   3. otherwise it asks you to pick the folder once, and remembers it
+APP="$(cd "$(dirname "$0")/../.." && pwd)"
+CONF="$HOME/Library/Application Support/RoyalBilling"
+SAVED="$CONF/folder.txt"
+mkdir -p "$CONF" 2>/dev/null
+
+# Ignore a second click while this launcher is still starting up
+LOCK="$CONF/starting.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  # stale lock (older than 1 minute)? remove it and continue
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null; mkdir "$LOCK" 2>/dev/null || exit 0; else exit 0; fi
+fi
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
+alert() { osascript -e "display alert \"Royal Billing\" message \"$1\" as critical" >/dev/null 2>&1; }
+
+HERE="$(dirname "$APP")"
+if [ ! -f "$HERE/BillingServer-Mac" ]; then
+  HERE="$(cat "$SAVED" 2>/dev/null)"
+fi
+if [ -z "$HERE" ] || [ ! -f "$HERE/BillingServer-Mac" ]; then
+  HERE=$(osascript -e 'POSIX path of (choose folder with prompt "Royal Billing: choose the Royal Billing folder (the one with billing.html and BillingServer-Mac). You only need to do this once.")' 2>/dev/null)
+  HERE="${HERE%/}"
+  if [ -z "$HERE" ]; then exit 0; fi
+  if [ ! -f "$HERE/BillingServer-Mac" ]; then
+    alert "That folder does not contain BillingServer-Mac. Please open the app again and choose the Royal Billing folder."
+    exit 1
+  fi
+fi
+printf '%s' "$HERE" > "$SAVED"
+SRV="$HERE/BillingServer-Mac"
+chmod +x "$SRV" 2>/dev/null
+xattr -d com.apple.quarantine "$SRV" 2>/dev/null
+
+# Already running? Just bring the billing window back up - no prompt.
+if pgrep -f "$SRV" >/dev/null 2>&1; then
+  URL="$(grep -o 'http://127\.0\.0\.1:[0-9]*/billing.html' "$HERE/server-log.txt" 2>/dev/null | tail -1)"
+  if [ -n "$URL" ]; then
+    open "$URL" >/dev/null 2>&1
+  else
+    open -a "Google Chrome" >/dev/null 2>&1 || open -a "Microsoft Edge" >/dev/null 2>&1 || open -a Safari >/dev/null 2>&1
+  fi
+  exit 0
+fi
+
+# Not running - start it fresh.
+cd "$HERE" || exit 1
+nohup "$SRV" >>"$HERE/server-log.txt" 2>&1 &
+disown
+sleep 3
+if ! pgrep -f "$SRV" >/dev/null 2>&1; then
+  alert "The billing server could not start. See server-log.txt in the Royal Billing folder."
+  exit 1
+fi
+exit 0
