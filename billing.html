@@ -30,6 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3,h4{font-family:inherit}
 .top{display:flex;align-items:center;gap:4px;background:var(--surface);color:var(--ink);padding:0 20px;height:58px;position:sticky;top:0;z-index:5;border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:baseline;gap:0;margin-right:22px;padding-right:0}
+.brand-logo{width:30px;height:30px;flex:none;margin-right:10px;align-self:center}
 .brand-name{font-family:var(--serif);font-size:19px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;color:var(--ink)}
 .brand-pro{font-size:10px;font-weight:600;letter-spacing:.04em;color:var(--acc);border:1px solid currentColor;border-radius:4px;padding:1px 5px;margin-left:8px;vertical-align:3px}
 .tabs{display:flex;align-items:center;gap:2px;overflow-x:auto;height:100%}
@@ -163,7 +164,7 @@ table.it{width:100%;border-collapse:collapse;margin-top:4px}
 </head>
 <body>
 <header class="top">
- <div class="brand"><span class="brand-name">Royal Billing<span class="brand-pro">PRO</span></span></div>
+ <div class="brand"><img class="brand-logo" alt="" src="data:image/png;base64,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"><span class="brand-name">Royal Billing<span class="brand-pro">PRO</span></span></div>
  <nav class="tabs">
   <button class="tab on" data-v="new">New Bill</button>
   <button class="tab" data-v="hist">History</button>
@@ -490,7 +491,7 @@ function lists(){
 }
 $('#v-new').addEventListener('input',e=>{
  const t=e.target;
- if(t.dataset.f){const f=t.dataset.f;cur[f]=t.value;if(f==='no')cur.ne=1;
+ if(t.dataset.f){const f=t.dataset.f;cur[f]=t.value;if(f==='no')cur.ne=1;if(f==='time')cur.te=1;if(f==='date')cur.de=1;
   if(f==='cust'||f==='addr')cur.af=0;if(f==='phone')phoneFill();
   if(f==='date'&&!cur.id&&!cur.ne){cur.no=nextNo(cur.date);$('[data-f=no]').value=cur.no}
   if(f==='tt'){db.settings.lastTt=t.value;persist()}}
@@ -531,6 +532,20 @@ function save(){
  persist();lists();histRender();fill();toast('Saved '+cur.no);return true;
 }
 function newBill(){cur=blank();fill();$('[data-f=cust]').focus()}
+/* Live clock: an unsaved new bill keeps its date and time current, checked every
+   few seconds so it changes right as the minute turns. It stops for a bill that
+   is saved or opened from History, and for any field the user has typed into. */
+function tickClock(){
+ if(!cur||cur.id)return;
+ const t=nowTime(),d=today();let ch=0;
+ if(!cur.te&&cur.time!==t){cur.time=t;const el=$('[data-f=time]');if(el&&document.activeElement!==el)el.value=t;ch=1}
+ if(!cur.de&&cur.date!==d){cur.date=d;const el=$('[data-f=date]');if(el&&document.activeElement!==el)el.value=d;
+  if(!cur.ne){cur.no=nextNo(d);$('[data-f=no]').value=cur.no}ch=1}
+ if(ch)refresh();
+}
+setInterval(tickClock,5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickClock()});
+try{const lg=$('.brand-logo');if(lg){const l=document.createElement('link');l.rel='icon';l.href=lg.src;document.head.appendChild(l)}}catch(e){}
 $('#bSave').onclick=save;
 $('#bPrint').onclick=()=>{if(save()){pendingNew=true;setTimeout(()=>window.print(),80)}};
 let pendingDownload=false;
