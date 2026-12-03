@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Royal Billing — lightweight offline billing</title>
-<script>(function(){try{var t=localStorage.getItem('billing_theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){}})()</script>
+<script>(function(){try{if(localStorage.getItem('billing_theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}})()</script>
 <style>
 :root{
  --ink:#161b22;--mut:#6b7280;--line:#e6e8ec;--bg:#f6f7fb;--surface:#fff;--surface-2:#f1f3f8;
@@ -189,15 +189,17 @@ table.it{width:100%;border-collapse:collapse;margin-top:4px}
     <button class="btn s" id="addRow" type="button">+ Add item</button>
    </div>
    <div class="card"><h3>Discount &amp; tax</h3>
-    <div class="r r3">
+    <div class="r r2">
      <div><label>Discount</label><input type="number" min="0" step="any" data-f="disc"></div>
      <div><label>Discount type</label><select data-f="dt"><option value="pct">% percent</option><option value="amt" id="optAmtCur">₹ amount</option></select></div>
+    </div>
+    <div class="r r2" id="gstB">
+     <div><label>Tax type (choose "No tax" for a simple, tax-free bill)</label><select data-f="tt"><option value="cgst">CGST + SGST (dual tax)</option><option value="igst">IGST (single tax)</option><option value="none">No tax</option></select></div>
      <div id="gstA"><label>Tax rate %</label><input type="number" min="0" step="any" data-f="tr"></div>
     </div>
-    <div class="r" id="gstB"><div><label>Tax type (choose "No tax" for a simple, tax-free bill)</label><select data-f="tt"><option value="cgst">CGST + SGST (India, same state)</option><option value="igst">IGST (India, other state)</option><option value="none">No tax</option></select></div></div>
     <div class="r r2" id="gstC">
-     <div id="wCgst"><label><input type="checkbox" id="incCgst"> Include CGST on this bill</label></div>
-     <div id="wSgst"><label><input type="checkbox" id="incSgst"> Include SGST on this bill</label></div>
+     <div id="wCgst"><label><input type="checkbox" id="incCgst"> <span id="wCgstTxt">Include CGST on this bill</span></label></div>
+     <div id="wSgst"><label><input type="checkbox" id="incSgst"> <span id="wSgstTxt">Include SGST on this bill</span></label></div>
     </div>
    </div>
    <div class="bar">
@@ -336,7 +338,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 
 /* ---------- storage ---------- */
 const KEY='billing_db_v1';
-const DEF={settings:{name:'My Shop',tag:'',addr:'',phone:'',email:'',gstin:'',prefix:'INV',start:1,taxRate:0,taxType:'none',gstOn:false,showTime:true,currency:'$',cgstMode:'optional',sgstMode:'optional',paper:'a4',posW:'80',posWCustom:72,upi:'',terms:'',thanks:'Thank you for your business!',accent:'#1d4ed8',logo:''},invoices:[],products:{},customers:{},lastBackup:0};
+const DEF={settings:{name:'My Shop',tag:'',addr:'',phone:'',email:'',gstin:'',prefix:'INV',start:1,taxRate:0,taxType:'none',gstOn:false,showTime:true,currency:'₹',cgstMode:'optional',sgstMode:'optional',taxLabel1:'CGST',taxLabel2:'SGST',taxLabelSingle:'IGST',paper:'a4',posW:'80',posWCustom:72,upi:'',terms:'',thanks:'Thank you for your business!',accent:'#1d4ed8',logo:''},invoices:[],products:{},customers:{},lastBackup:0};
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.invoices)){const st={...DEF.settings,...d.settings};if(st.paper==='t80'){st.paper='pos';st.posW='80'}return{...clone(DEF),...d,settings:st}}}catch(e){}return clone(DEF)}
 let db=load();
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Storage full – export a backup now!',1)}pushToServer()}
@@ -406,9 +408,10 @@ function totRows(v,c,L){
  const tax=c.c>0||c.s>0||c.ig>0;let t=L('Subtotal',inr(c.sub));
  if(c.d)t+=L('Discount'+(v.dt==='pct'?` (${+v.disc}%)`:''),'-'+inr(c.d));
  if(c.d||tax)t+=L('Taxable Amount',inr(c.tx));
- if(c.c>0)t+=L(`CGST (${c.rate/2}%)`,inr(c.c));
- if(c.s>0)t+=L(`SGST (${c.rate/2}%)`,inr(c.s));
- if(c.ig>0)t+=L(`IGST (${c.rate}%)`,inr(c.ig));
+ const S=db.settings,l1=S.taxLabel1||'CGST',l2=S.taxLabel2||'SGST',ls=S.taxLabelSingle||'IGST';
+ if(c.c>0)t+=L(`${l1} (${c.rate/2}%)`,inr(c.c));
+ if(c.s>0)t+=L(`${l2} (${c.rate/2}%)`,inr(c.s));
+ if(c.ig>0)t+=L(`${ls} (${c.rate}%)`,inr(c.ig));
  if(c.ro)t+=L('Round Off',(c.ro<0?'-':'+')+inr(Math.abs(c.ro)));
  return t;
 }
@@ -559,7 +562,8 @@ $('#hb').addEventListener('click',e=>{
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
 $('#bCsv').onclick=()=>{
  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
- const rows=[['Invoice','Date','Customer','Phone','Mode','Subtotal','Discount','Taxable','CGST','SGST','IGST','RoundOff','Total','Items']];
+ const TL1=db.settings.taxLabel1||'CGST',TL2=db.settings.taxLabel2||'SGST',TLS=db.settings.taxLabelSingle||'IGST';
+ const rows=[['Invoice','Date','Customer','Phone','Mode','Subtotal','Discount','Taxable',TL1,TL2,TLS,'RoundOff','Total','Items']];
  db.invoices.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(i=>{const c=calc(i);rows.push([i.no,i.date,i.cust,i.phone||'',i.mode,c.sub,c.d,c.tx,c.c,c.s,c.ig,c.ro,c.grand,i.items.map(x=>`${x.n} x${x.q}`).join('; ')])});
  dl('sales-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv');
 };
@@ -600,17 +604,29 @@ function setRender(){
   <div><label>Email</label><input data-s="email"></div>
   <div style="grid-column:1/-1"><label>Logo (optional)</label><input type="file" id="logo" accept="image/*"> <button class="btn s" id="logoX" type="button">Remove logo</button></div>
  </div></div>
- <div class="subcard"><h4>Invoicing &amp; tax</h4><div class="r r2">
+ <div class="subcard"><h4>Invoicing</h4><div class="r r2">
   <div><label>Invoice prefix (e.g. INV)</label><input data-s="prefix"></div>
   <div><label>Start invoice no. from</label><input type="number" step="any" data-s="start"></div>
-  <div><label>Tax on bills</label><select data-s="gstOn"><option value="1">ON</option><option value="0">OFF (no tax anywhere – simple invoicing)</option></select></div>
-  <div id="sTaxType"><label>Default tax type</label><select data-s="taxType"><option value="cgst">CGST + SGST (India, same state)</option><option value="igst">IGST (India, other state)</option><option value="none">No tax</option></select></div>
-  <div id="sGstRate"><label>Default tax rate %</label><input type="number" step="any" data-s="taxRate"></div>
-  <div><label>Tax ID / GSTIN (optional)</label><input data-s="gstin"></div>
-  <div id="sCgst"><label>CGST</label><select data-s="cgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show CGST</option></select></div>
-  <div id="sSgst"><label>SGST</label><select data-s="sgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show SGST</option></select></div>
   <div><label>Currency symbol</label><input data-s="currency" placeholder="₹, $, €, £…"></div>
+  <div><label>Tax ID / GSTIN (optional)</label><input data-s="gstin"></div>
  </div></div>
+ <div class="subcard"><h4>Tax settings</h4>
+  <div class="r r2">
+   <div><label>Tax on bills</label><select data-s="gstOn"><option value="1">ON</option><option value="0">OFF (no tax anywhere – simple invoicing)</option></select></div>
+   <div id="sTaxType"><label>Tax mode</label><select data-s="taxType"><option value="cgst">Dual tax (e.g. CGST + SGST)</option><option value="igst">Single tax (e.g. VAT, Sales Tax, IGST)</option><option value="none">No tax</option></select></div>
+   <div id="sGstRate"><label>Default tax rate %</label><input type="number" step="any" data-s="taxRate"></div>
+  </div>
+  <div id="sDualLabels" class="r r2">
+   <div><label id="sCgstLbl">Component 1 name</label><input data-s="taxLabel1" placeholder="CGST, GST, PST…"></div>
+   <div id="sCgst"><select data-s="cgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show this</option></select></div>
+   <div><label id="sSgstLbl">Component 2 name</label><input data-s="taxLabel2" placeholder="SGST, PST, Local Tax…"></div>
+   <div id="sSgst"><select data-s="sgstMode"><option value="optional">Optional – choose per bill</option><option value="off">Off – never show this</option></select></div>
+  </div>
+  <div id="sSingleLabel" class="r r2">
+   <div><label>Tax name</label><input data-s="taxLabelSingle" placeholder="VAT, Sales Tax, IGST…"></div>
+  </div>
+  <div class="rnote" style="margin:0 0 12px">Rename the tax components to match your country's rules — e.g. "VAT" for the UK/EU, "Sales Tax" for the US, "GST" + "PST" for Canada, or keep CGST/SGST/IGST for India.</div>
+ </div>
  <div class="subcard"><h4>Receipt &amp; appearance</h4><div class="r r2">
   <div><label>Print format</label><select data-s="paper"><option value="a4">A4 (full page)</option><option value="a5">A5 (half page)</option><option value="pos">POS receipt (thermal roll)</option></select></div>
   <div id="posBox"><label>POS roll size</label><select data-s="posW"><option value="80">80 mm (3 inch)</option><option value="58">58 mm (2 inch)</option><option value="custom">Custom width…</option></select></div>
@@ -622,16 +638,25 @@ function setRender(){
   <div style="grid-column:1/-1"><label>Footer thank-you line</label><input data-s="thanks"></div>
  </div></div>`;
  $$('[data-s]').forEach(e=>e.value=db.settings[e.dataset.s]??'');
- $('[data-s=gstOn]').value=db.settings.gstOn?'1':'0';$('[data-s=showTime]').value=db.settings.showTime!==false?'1':'0';posVis();settingsGstVis();applyCurrency();
+ $('[data-s=gstOn]').value=db.settings.gstOn?'1':'0';$('[data-s=showTime]').value=db.settings.showTime!==false?'1':'0';posVis();settingsGstVis();applyCurrency();applyTaxLabels();
 }
 function settingsGstVis(){
- const on=db.settings.gstOn,none=db.settings.taxType==='none';
- $('#sTaxType').hidden=!on;$('#sGstRate').hidden=!on||none;$('#sCgst').hidden=!on||none;$('#sSgst').hidden=!on||none;
+ const on=db.settings.gstOn,none=db.settings.taxType==='none',dual=db.settings.taxType==='cgst',single=db.settings.taxType==='igst';
+ $('#sTaxType').hidden=!on;$('#sGstRate').hidden=!on||none;$('#sCgst').hidden=!on||!dual;$('#sSgst').hidden=!on||!dual;
+ $('#sDualLabels').hidden=!on||!dual;$('#sSingleLabel').hidden=!on||!single;
+}
+function applyTaxLabels(){
+ const S=db.settings,l1=S.taxLabel1||'CGST',l2=S.taxLabel2||'SGST',ls=S.taxLabelSingle||'IGST';
+ $$('select[data-f=tt] option[value=cgst], select[data-s=taxType] option[value=cgst]').forEach(o=>o.textContent=`${l1} + ${l2} (dual tax)`);
+ $$('select[data-f=tt] option[value=igst], select[data-s=taxType] option[value=igst]').forEach(o=>o.textContent=`${ls} (single tax)`);
+ const wc=$('#wCgstTxt');if(wc)wc.textContent='Include '+l1+' on this bill';
+ const ws=$('#wSgstTxt');if(ws)ws.textContent='Include '+l2+' on this bill';
 }
 $('#sf').addEventListener('input',e=>{
  const k=e.target.dataset.s;if(!k)return;
  db.settings[k]=(k==='gstOn'||k==='showTime')?e.target.value==='1':['start','taxRate','posWCustom'].includes(k)?(+e.target.value||0):e.target.value;
  persist();if(k==='paper'||k==='posW'){applyPaper();posVis()}if(k==='gstOn'||k==='taxType')settingsGstVis();if(k==='currency')applyCurrency();if(k==='showTime')refresh();
+ if(['taxLabel1','taxLabel2','taxLabelSingle'].includes(k))applyTaxLabels();
  if(!cur.id&&!cur.ne)cur.no=nextNo(cur.date);if(k==='taxType')db.settings.lastTt=e.target.value;if((k==='taxType'||k==='gstOn')&&!cur.id)cur.tt=db.settings.gstOn?db.settings.taxType:'none';if(k==='taxRate'&&!cur.id)cur.tr=e.target.value;
  $$('[data-f=no]').forEach(x=>x.value=cur.no);$$('[data-f=tt]').forEach(x=>x.value=cur.tt);$$('[data-f=tr]').forEach(x=>x.value=cur.tr);refresh();
 });
