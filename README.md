@@ -216,7 +216,7 @@ Because it is plain JSON, you can open it in any text editor, keep copies anywhe
 
 1. Download the repository (green **Code** button, then **Download ZIP**) and unzip it, or clone it:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/sanjai-neural/bilingsystem.git
    ```
 2. Double-click **Royal Billing.app**.
 3. The first time only, macOS may say the app is from an unidentified developer. Right-click the app, choose **Open**, then **Open** again.
@@ -408,8 +408,8 @@ No. It runs in a desktop browser. It may open on a tablet browser, but it is des
 There is nothing to install or build.
 
 ```bash
-git clone <repository-url>
-cd RoyalBilling-Pro
+git clone https://github.com/sanjai-neural/bilingsystem.git
+cd bilingsystem
 open billing.html          # macOS
 start billing.html         # Windows
 ```
