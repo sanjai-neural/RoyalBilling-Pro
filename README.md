@@ -4,14 +4,24 @@
 
 <h1 align="center">Royal Billing Pro</h1>
 
+<h3 align="center">The world's lightest billing software</h3>
+
 <p align="center">
-  Offline billing and invoicing software in a single HTML file.<br>
+  Offline billing and invoicing software, in one 74 KB HTML file.<br>
   No installation, no account, no internet connection, no subscription. Runs on macOS and Windows.
 </p>
 
 <p align="center">
-  <a href="LICENSE">MIT License</a> ·
-  <a href="#user-manual">User manual</a> ·
+  <img alt="App size: 74 KB" src="https://img.shields.io/badge/app%20size-74%20KB-1e6f50">
+  <img alt="Dependencies: 0" src="https://img.shields.io/badge/dependencies-0-1e6f50">
+  <img alt="Works offline" src="https://img.shields.io/badge/works-offline-1e6f50">
+  <img alt="Platforms: macOS and Windows" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-211f1a">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-211f1a"></a>
+</p>
+
+<p align="center">
+  <a href="#installation">Install</a> &nbsp;|&nbsp;
+  <a href="#user-manual">User manual</a> &nbsp;|&nbsp;
   <a href="#terms-of-use">Terms of use</a>
 </p>
 
